@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Install OpenCode for Termux from zexjpg/opencode-termux-auto
+# Install OpenCode V1 for Termux from zexjpg/opencode-termux-auto
 
 REPO="zexjpg/opencode-termux-auto"
 VERSION="${1:-latest}"
@@ -14,19 +14,29 @@ command -v dpkg >/dev/null 2>&1 || die "dpkg required (are you on Termux?)"
 command -v curl >/dev/null 2>&1 || die "curl required (apt install curl)"
 
 if [ "$VERSION" = "latest" ]; then
-  log "Detecting latest version..."
-  # Try direct GitHub redirect (fast path)
+  log "Detecting latest V1 version..."
+  # Fast path: releases/latest redirect - only valid while it points to a v1.x tag
   VERSION=$(curl -sL --connect-timeout 5 -o /dev/null -w '%{url_effective}' \
     "https://github.com/$REPO/releases/latest" 2>/dev/null | grep -o 'tag/v[0-9.]*' | grep -o '[0-9].*')
-  # Fallback: via mirror
+  case "$VERSION" in
+    1.*) ;;
+    *) VERSION="" ;;
+  esac
+  # Fallback: newest release tag starting with v1. (GitHub API returns pretty
+  # JSON with a space after the colon, so allow optional whitespace.)
   if [ -z "$VERSION" ]; then
     VERSION=$(curl -sL --connect-timeout 10 \
-      "$MIRROR/https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
-      | grep -o '"tag_name":"[^"]*"' | cut -d'"' -f4)
+      "$MIRROR/https://api.github.com/repos/$REPO/releases?per_page=30" 2>/dev/null \
+      | grep -oE '"tag_name": *"v1\.[0-9.]+"' | head -1 | grep -oE 'v1\.[0-9.]+' | sed 's/^v//')
+  fi
+  if [ -z "$VERSION" ]; then
+    VERSION=$(curl -sL --connect-timeout 10 \
+      "https://api.github.com/repos/$REPO/releases?per_page=30" 2>/dev/null \
+      | grep -oE '"tag_name": *"v1\.[0-9.]+"' | head -1 | grep -oE 'v1\.[0-9.]+' | sed 's/^v//')
   fi
   VERSION="${VERSION#v}"
-  [ -n "$VERSION" ] || die "Failed. Specify version: install-opencode.sh 1.15.13"
-  log "Latest: $VERSION"
+  [ -n "$VERSION" ] || die "Failed. Specify version: install-opencode.sh 1.19.6"
+  log "Latest V1: $VERSION"
 fi
 
 log "Installing dependencies..."
