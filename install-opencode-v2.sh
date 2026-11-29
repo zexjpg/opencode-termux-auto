@@ -19,13 +19,15 @@ command -v curl >/dev/null 2>&1 || die "curl required (apt install curl)"
 if [ "$VERSION" = "latest" ]; then
   log "Detecting latest V2 version..."
   # Pick the newest release whose tag starts with v2. (V1 tags start with v1.)
+  # NOTE: GitHub REST API returns pretty JSON with a space after the colon,
+  # so the pattern must allow optional whitespace: "tag_name": "v2.x.y"
   VERSION=$(curl -sL --connect-timeout 10 \
     "$MIRROR/https://api.github.com/repos/$REPO/releases?per_page=30" 2>/dev/null \
-    | grep -o '"tag_name":"v2\.[0-9.]*"' | head -1 | grep -o 'v2\.[0-9.]*' | sed 's/^v//')
+    | grep -oE '"tag_name": *"v2\.[0-9.]+"' | head -1 | grep -oE 'v2\.[0-9.]+' | sed 's/^v//')
   if [ -z "$VERSION" ]; then
     VERSION=$(curl -sL --connect-timeout 10 \
       "https://api.github.com/repos/$REPO/releases?per_page=30" 2>/dev/null \
-      | grep -o '"tag_name":"v2\.[0-9.]*"' | head -1 | grep -o 'v2\.[0-9.]*' | sed 's/^v//')
+      | grep -oE '"tag_name": *"v2\.[0-9.]+"' | head -1 | grep -oE 'v2\.[0-9.]+' | sed 's/^v//')
   fi
   [ -n "$VERSION" ] || die "No V2 release found. Specify version: install-opencode-v2.sh 2.4.2"
   log "Latest V2: $VERSION"
